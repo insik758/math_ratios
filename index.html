@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>중3 삼각비 마스터 게임</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f0fdf4; /* Light green background */
+        }
+        
+        .card-container {
+            perspective: 1000px;
+            cursor: pointer;
+            height: 7.5rem; /* Mobile height */
+            user-select: none;
+        }
+
+        @media (min-width: 768px) {
+            .card-container {
+                height: 12rem; /* Desktop height (2x larger) */
+            }
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card-container.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-front {
+            background: linear-gradient(135deg, #10b981, #059669);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: rgba(255, 255, 255, 0.5);
+            font-weight: 900;
+        }
+
+        @media (min-width: 768px) {
+            .card-front {
+                font-size: 5rem;
+            }
+        }
+
+        .card-front:hover {
+            background: linear-gradient(135deg, #059669, #047857);
+        }
+
+        .card-back {
+            background-color: white;
+            transform: rotateY(180deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid transparent;
+        }
+
+        /* Match and Error states */
+        .card-container.selected .card-back {
+            border: 4px solid #3b82f6; /* Blue border for selected */
+        }
+
+        .card-container.matched {
+            visibility: hidden;
+            opacity: 0;
+            transition: visibility 0s 0.5s, opacity 0.5s linear;
+        }
+
+        .card-container.matched .card-back {
+            border: 4px solid #22c55e;
+            background-color: #dcfce7;
+        }
+
+        .card-container.wrong {
+            animation: shake 0.5s;
+        }
+
+        .card-container.wrong .card-back {
+            border: 4px solid #ef4444; /* Red border for wrong match */
+        }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+
+        .triangle-container {
+            width: 100%;
+            height: 100%;
+            padding: 0.25rem;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-6 px-2 relative">
+
+    <header class="w-full max-w-6xl flex flex-col md:flex-row justify-between items-center px-4 mb-4 gap-4">
+        <h1 class="text-3xl md:text-4xl font-black text-green-800 tracking-tight cursor-pointer" onclick="showMainMenu()">📐 삼각비 짝맞추기 게임</h1>
+        <div class="flex gap-2">
+            <button onclick="showRecords()" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 px-4 py-2 rounded-xl font-bold shadow-sm transition-colors border-2 border-yellow-500">🏆 최고 기록</button>
+            <div class="bg-white px-6 py-2 rounded-xl shadow-sm border-2 border-green-200 flex items-center">
+                <span class="text-lg font-bold text-gray-600 mr-2">경과 시간:</span>
+                <span id="timer" class="text-2xl font-black text-blue-600 w-16 inline-block text-right">0.0</span>
+                <span class="text-lg font-bold text-gray-600 ml-1">초</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Menu / Difficulty Selection -->
+    <div id="main-menu" class="flex flex-col items-center justify-center w-full max-w-2xl mt-10 p-8 bg-white rounded-3xl shadow-xl border-4 border-green-100 z-10">
+        <h2 class="text-3xl font-black mb-6 text-gray-800 text-center">게임 난이도 선택</h2>
+        <p class="text-gray-600 font-bold mb-8 text-center">자신의 실력에 맞는 난이도를 선택하여 게임을 시작하세요!</p>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+            <button onclick="startGame('easy')" class="flex flex-col items-center p-6 bg-green-50 hover:bg-green-100 border-2 border-green-400 rounded-2xl transition-all hover:-translate-y-1 group">
+                <span class="text-4xl mb-2 group-hover:scale-110 transition-transform">🌱</span>
+                <span class="text-2xl font-black text-green-700">쉬움</span>
+                <span class="text-sm font-bold text-green-600 mt-2">카드 3쌍 (함정 없음)</span>
+            </button>
+            
+            <button onclick="startGame('medium')" class="flex flex-col items-center p-6 bg-blue-50 hover:bg-blue-100 border-2 border-blue-400 rounded-2xl transition-all hover:-translate-y-1 group">
+                <span class="text-4xl mb-2 group-hover:scale-110 transition-transform">🌿</span>
+                <span class="text-2xl font-black text-blue-700">중간</span>
+                <span class="text-sm font-bold text-blue-600 mt-2">카드 6쌍 (함정 없음)</span>
+            </button>
+            
+            <button onclick="startGame('hard')" class="flex flex-col items-center p-6 bg-red-50 hover:bg-red-100 border-2 border-red-400 rounded-2xl transition-all hover:-translate-y-1 group">
+                <span class="text-4xl mb-2 group-hover:scale-110 transition-transform">🔥</span>
+                <span class="text-2xl font-black text-red-700">어려움</span>
+                <span class="text-sm font-bold text-red-600 mt-2">카드 9쌍 + 함정 1쌍</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Information Header -->
+    <div id="game-info" class="text-center mb-6 max-w-4xl mx-auto hidden">
+        <p class="text-gray-700 font-bold text-lg mb-2">카드를 뒤집어 왼쪽의 삼각비와 오른쪽의 그림 짝을 맞춰보세요!</p>
+        <p id="trap-warning" class="text-red-500 font-bold mb-4">주의: 양쪽에 각각 짝이 없는 함정 카드가 1장씩 숨어있습니다!</p>
+        
+        <!-- Visual Legend -->
+        <div class="inline-flex items-center bg-white px-5 py-2 rounded-xl shadow-sm border border-gray-200">
+            <span class="font-bold text-gray-600 mr-3">그림 보는 법:</span>
+            <div class="flex items-center mr-4">
+                <span class="flex items-center justify-center w-6 h-6 rounded-full bg-blue-500 text-white text-xs font-bold mr-1">1</span>
+                <span class="font-bold text-blue-600">분모 (기준)</span>
+            </div>
+            <span class="font-bold text-gray-400 mr-4">➔</span>
+            <div class="flex items-center">
+                <span class="flex items-center justify-center w-6 h-6 rounded-full bg-red-500 text-white text-xs font-bold mr-1">2</span>
+                <span class="font-bold text-red-600">분자 (비교)</span>
+            </div>
+        </div>
+    </div>
+
+    <main id="game-board" class="w-full max-w-7xl flex flex-col md:flex-row gap-8 px-4 justify-center hidden">
+        
+        <!-- Left Column: Text Cards -->
+        <div class="flex-1 w-full max-w-xl mx-auto">
+            <h2 class="text-2xl font-bold text-center mb-4 text-green-700 bg-green-100 rounded-xl py-3 shadow-sm">삼각비 기호</h2>
+            <div id="text-cards-container" class="grid gap-4">
+                <!-- Text cards will be injected here -->
+            </div>
+        </div>
+
+        <!-- Divider -->
+        <div class="hidden md:flex flex-col justify-center items-center">
+            <div class="h-full w-1.5 bg-green-300 rounded-full opacity-50"></div>
+            <div class="text-green-500 my-6 font-black text-4xl">↔</div>
+            <div class="h-full w-1.5 bg-green-300 rounded-full opacity-50"></div>
+        </div>
+
+        <!-- Right Column: Image Cards -->
+        <div class="flex-1 w-full max-w-xl mx-auto">
+            <h2 class="text-2xl font-bold text-center mb-4 text-blue-700 bg-blue-100 rounded-xl py-3 shadow-sm">삼각비 그림</h2>
+            <div id="image-cards-container" class="grid gap-4">
+                <!-- Image cards will be injected here -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal for Result -->
+    <div id="result-modal" class="fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center hidden z-50 modal-overlay">
+        <div class="bg-white rounded-3xl p-10 max-w-md w-full text-center shadow-2xl transform transition-all scale-95 border-4 border-green-400">
+            <h2 class="text-4xl font-black mb-4 text-gray-800">게임 완료!</h2>
+            <p class="text-lg text-gray-500 font-bold mb-1">최종 기록</p>
+            <p id="final-time" class="text-6xl font-black text-blue-600 mb-6 drop-shadow-sm">0.0초</p>
+            
+            <div id="result-message" class="text-2xl font-black p-5 rounded-2xl mb-8 shadow-inner">
+                <!-- Result message based on time -->
+            </div>
+            
+            <div class="flex flex-col gap-3">
+                <button onclick="startGame(currentDifficulty)" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-4 px-8 rounded-2xl text-2xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 active:translate-y-0">
+                    다시 도전하기
+                </button>
+                <button onclick="showMainMenu()" class="w-full bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-3 px-8 rounded-2xl text-xl transition-all shadow-sm">
+                    메뉴로 돌아가기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Records -->
+    <div id="records-modal" class="fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center hidden z-50 modal-overlay">
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full text-center shadow-2xl transform transition-all border-4 border-yellow-400">
+            <h2 class="text-3xl font-black mb-6 text-gray-800">🏆 최고 기록</h2>
+            
+            <div class="space-y-4 mb-8 text-left">
+                <div class="bg-green-50 p-4 rounded-xl border border-green-200 flex justify-between items-center">
+                    <span class="text-xl font-bold text-green-700">🌱 쉬움</span>
+                    <span id="record-easy" class="text-xl font-black text-gray-700">-</span>
+                </div>
+                <div class="bg-blue-50 p-4 rounded-xl border border-blue-200 flex justify-between items-center">
+                    <span class="text-xl font-bold text-blue-700">🌿 중간</span>
+                    <span id="record-medium" class="text-xl font-black text-gray-700">-</span>
+                </div>
+                <div class="bg-red-50 p-4 rounded-xl border border-red-200 flex justify-between items-center">
+                    <span class="text-xl font-bold text-red-700">🔥 어려움</span>
+                    <span id="record-hard" class="text-xl font-black text-gray-700">-</span>
+                </div>
+            </div>
+
+            <button onclick="closeRecords()" class="w-full bg-gray-800 hover:bg-gray-900 text-white font-bold py-3 px-8 rounded-xl text-xl transition-all shadow-md">
+                닫기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Data Structure for the distinct triangles (No overlapping ratios)
+        // Triangle 1: ABC (Right angle at B), Ref: A
+        // Triangle 2: DEF (Right angle at E), Ref: D
+        // Triangle 3: GHI (Right angle at H), Ref: G
+        const pairsData = [
+            { id: 1, text: "sin A", tri: 'ABC', ratio: 'sin' },
+            { id: 2, text: "cos A", tri: 'ABC', ratio: 'cos' },
+            { id: 3, text: "tan A", tri: 'ABC', ratio: 'tan' },
+            { id: 4, text: "sin D", tri: 'DEF', ratio: 'sin' },
+            { id: 5, text: "cos D", tri: 'DEF', ratio: 'cos' },
+            { id: 6, text: "tan D", tri: 'DEF', ratio: 'tan' },
+            { id: 7, text: "sin G", tri: 'GHI', ratio: 'sin' },
+            { id: 8, text: "cos G", tri: 'GHI', ratio: 'cos' },
+            { id: 9, text: "tan G", tri: 'GHI', ratio: 'tan' }
+        ];
+
+        // Traps: Text is 'tan B' (Angle B is 90 degrees, so invalid). 
+        // Image Trap highlights wrong sides for any of the text cards (e.g., Adjacent as denom, Hypotenuse as num = secant)
+        const textTrap = { id: 99, text: "tan B", isTrap: true }; 
+        const imageTrap = { id: 100, isTrap: true, tri: 'ABC', ratio: 'trap' }; 
+
+        // Triangle Base Coordinates and Labels
+        const triConfigs = {
+            'ABC': {
+                pRef:   {x: 30,  y: 15, label: 'A', lx: 30,  ly: 5},
+                pRight: {x: 30,  y: 85, label: 'B', lx: 18,  ly: 95},
+                pOther: {x: 110, y: 85, label: 'C', lx: 120, ly: 95},
+                rightAngle: `<path d="M 30 75 L 40 75 L 40 85" fill="none" stroke="#94a3b8" stroke-width="1.5" />`,
+                arc: `<path d="M 30 35 A 20 20 0 0 0 47 30" fill="none" stroke="#3b82f6" stroke-width="2" />`
+            },
+            'DEF': {
+                pRef:   {x: 110, y: 15, label: 'D', lx: 110, ly: 5},
+                pRight: {x: 110, y: 85, label: 'E', lx: 122, ly: 95},
+                pOther: {x: 30,  y: 85, label: 'F', lx: 20,  ly: 95},
+                rightAngle: `<path d="M 110 75 L 100 75 L 100 85" fill="none" stroke="#94a3b8" stroke-width="1.5" />`,
+                arc: `<path d="M 110 35 A 20 20 0 0 1 93 30" fill="none" stroke="#3b82f6" stroke-width="2" />`
+            },
+            'GHI': {
+                pRef:   {x: 30,  y: 45, label: 'G', lx: 30,  ly: 35},
+                pRight: {x: 30,  y: 85, label: 'H', lx: 18,  ly: 95},
+                pOther: {x: 120, y: 85, label: 'I', lx: 130, ly: 95},
+                rightAngle: `<path d="M 30 75 L 40 75 L 40 85" fill="none" stroke="#94a3b8" stroke-width="1.5" />`,
+                arc: `<path d="M 30 65 A 20 20 0 0 0 48 58" fill="none" stroke="#3b82f6" stroke-width="2" />`
+            }
+        };
+
+        let textCards = [];
+        let imageCards = [];
+        let selectedTextCard = null;
+        let selectedImageCard = null;
+        
+        let timerInterval;
+        let startTime;
+        let isPlaying = false;
+        let isProcessing = false; // Prevents clicking while checking match
+        let matchedPairs = 0;
+        let totalPairsToMatch = 0;
+        let currentDifficulty = 'hard';
+
+        // UI Elements
+        const mainMenu = document.getElementById('main-menu');
+        const gameInfo = document.getElementById('game-info');
+        const gameBoard = document.getElementById('game-board');
+        const trapWarning = document.getElementById('trap-warning');
+        
+        const textContainer = document.getElementById('text-cards-container');
+        const imageContainer = document.getElementById('image-cards-container');
+        const timerDisplay = document.getElementById('timer');
+        const resultModal = document.getElementById('result-modal');
+        const recordsModal = document.getElementById('records-modal');
+
+        function generateTriangleSVG(cardData) {
+            const cfg = triConfigs[cardData.tri];
+            const pts = cfg;
+
+            let svg = `<svg viewBox="0 0 140 100" class="w-full h-full font-sans font-bold">`;
+
+            // Draw Right Angle
+            svg += cfg.rightAngle;
+
+            // Draw Base Triangle
+            svg += `<polygon points="${pts.pRef.x},${pts.pRef.y} ${pts.pRight.x},${pts.pRight.y} ${pts.pOther.x},${pts.pOther.y}" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linejoin="round" />`;
+
+            // Draw Labels
+            svg += `<text x="${pts.pRef.lx}" y="${pts.pRef.ly}" font-size="14" fill="#475569" text-anchor="middle" dominant-baseline="middle">${pts.pRef.label}</text>`;
+            svg += `<text x="${pts.pRight.lx}" y="${pts.pRight.ly}" font-size="14" fill="#475569" text-anchor="middle" dominant-baseline="middle">${pts.pRight.label}</text>`;
+            svg += `<text x="${pts.pOther.lx}" y="${pts.pOther.ly}" font-size="14" fill="#475569" text-anchor="middle" dominant-baseline="middle">${pts.pOther.label}</text>`;
+
+            // Angle arc
+            svg += cfg.arc;
+
+            // Define Sides
+            const getLine = (p1, p2) => ({
+                x1: p1.x, y1: p1.y, 
+                x2: p2.x, y2: p2.y, 
+                mx: (p1.x + p2.x) / 2, 
+                my: (p1.y + p2.y) / 2
+            });
+
+            const hyp = getLine(pts.pRef, pts.pOther);
+            const adj = getLine(pts.pRef, pts.pRight);
+            const opp = getLine(pts.pRight, pts.pOther);
+
+            let denomLine = null, numLine = null;
+
+            if (cardData.ratio === 'sin') {
+                denomLine = hyp; numLine = opp;
+            } else if (cardData.ratio === 'cos') {
+                denomLine = hyp; numLine = adj;
+            } else if (cardData.ratio === 'tan') {
+                denomLine = adj; numLine = opp;
+            } else if (cardData.ratio === 'trap') {
+                // Image Trap: Shows adjacent as denom, hypotenuse as num (Secant, no match in text)
+                denomLine = adj; numLine = hyp;
+            }
+
+            // Draw Denominator (Blue, ①)
+            if (denomLine) {
+                svg += `<line x1="${denomLine.x1}" y1="${denomLine.y1}" x2="${denomLine.x2}" y2="${denomLine.y2}" stroke="#3b82f6" stroke-width="5" stroke-linecap="round" />`;
+                svg += `<circle cx="${denomLine.mx}" cy="${denomLine.my}" r="9" fill="#3b82f6" stroke="white" stroke-width="1.5" />`;
+                svg += `<text x="${denomLine.mx}" y="${denomLine.my}" font-size="11" fill="white" text-anchor="middle" dominant-baseline="central">1</text>`;
+            }
+
+            // Draw Numerator (Red, ②)
+            if (numLine) {
+                svg += `<line x1="${numLine.x1}" y1="${numLine.y1}" x2="${numLine.x2}" y2="${numLine.y2}" stroke="#ef4444" stroke-width="5" stroke-linecap="round" />`;
+                svg += `<circle cx="${numLine.mx}" cy="${numLine.my}" r="9" fill="#ef4444" stroke="white" stroke-width="1.5" />`;
+                svg += `<text x="${numLine.mx}" y="${numLine.my}" font-size="11" fill="white" text-anchor="middle" dominant-baseline="central">2</text>`;
+            }
+
+            svg += `</svg>`;
+            return svg;
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function startGame(difficulty) {
+            currentDifficulty = difficulty;
+            
+            // Hide menu, show game
+            mainMenu.classList.add('hidden');
+            gameInfo.classList.remove('hidden');
+            gameBoard.classList.remove('hidden');
+            resultModal.classList.add('hidden');
+            
+            initGame();
+        }
+
+        function showMainMenu() {
+            clearInterval(timerInterval);
+            mainMenu.classList.remove('hidden');
+            gameInfo.classList.add('hidden');
+            gameBoard.classList.add('hidden');
+            resultModal.classList.add('hidden');
+            recordsModal.classList.add('hidden');
+        }
+
+        function initGame() {
+            clearInterval(timerInterval);
+            isPlaying = false;
+            isProcessing = false;
+            matchedPairs = 0;
+            timerDisplay.innerText = "0.0";
+            selectedTextCard = null;
+            selectedImageCard = null;
+
+            // Configure based on difficulty
+            // 변경점: 여기서 pairsData를 무작위로 섞던(shuffleArray) 코드를 제거하여
+            // 순서대로 배열된 데이터에서 난이도에 맞게 잘라서 사용합니다.
+            // (ABC 3개, DEF 3개, GHI 3개 순서대로 저장되어 있음)
+            let availablePairs = [...pairsData];
+            
+            let selectedPairs = [];
+            
+            if (currentDifficulty === 'easy') {
+                // 쉬움: 삼각형 ABC 데이터만 가져옴 (앞에서부터 3쌍)
+                selectedPairs = availablePairs.slice(0, 3);
+                textCards = [...selectedPairs.map(d => ({id: d.id, text: d.text}))];
+                imageCards = [...selectedPairs.map(d => ({id: d.id, data: d}))];
+                trapWarning.classList.add('hidden');
+                totalPairsToMatch = 3;
+                
+                // Adjust grid layout for fewer cards
+                textContainer.className = "grid grid-cols-1 gap-4";
+                imageContainer.className = "grid grid-cols-1 gap-4";
+            } else if (currentDifficulty === 'medium') {
+                // 중간: 삼각형 ABC, DEF 데이터만 가져옴 (앞에서부터 6쌍)
+                selectedPairs = availablePairs.slice(0, 6);
+                textCards = [...selectedPairs.map(d => ({id: d.id, text: d.text}))];
+                imageCards = [...selectedPairs.map(d => ({id: d.id, data: d}))];
+                trapWarning.classList.add('hidden');
+                totalPairsToMatch = 6;
+                
+                // Adjust grid layout
+                textContainer.className = "grid grid-cols-2 gap-4";
+                imageContainer.className = "grid grid-cols-2 gap-4";
+            } else { // Hard
+                // 어려움: 모든 삼각형(ABC, DEF, GHI) 데이터 사용
+                selectedPairs = availablePairs.slice(0, 9);
+                textCards = [...selectedPairs.map(d => ({id: d.id, text: d.text})), textTrap];
+                imageCards = [...selectedPairs.map(d => ({id: d.id, data: d})), {id: imageTrap.id, data: imageTrap}];
+                trapWarning.classList.remove('hidden');
+                totalPairsToMatch = 9;
+                
+                // Adjust grid layout
+                textContainer.className = "grid grid-cols-2 gap-4";
+                imageContainer.className = "grid grid-cols-2 gap-4";
+            }
+
+            // 보드에 나타나는 카드의 위치는 무작위로 섞어줌
+            shuffleArray(textCards);
+            shuffleArray(imageCards);
+
+            renderBoard();
+        }
+
+        function renderBoard() {
+            textContainer.innerHTML = '';
+            imageContainer.innerHTML = '';
+
+            // Render Text Cards
+            textCards.forEach((card) => {
+                const el = document.createElement('div');
+                el.className = 'card-container';
+                el.dataset.id = card.id;
+                el.dataset.type = 'text';
+                
+                el.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front">?</div>
+                        <div class="card-back text-4xl md:text-5xl font-black text-gray-800">${card.text}</div>
+                    </div>
+                `;
+                el.onclick = () => handleCardClick(el, 'text');
+                textContainer.appendChild(el);
+            });
+
+            // Render Image Cards
+            imageCards.forEach((card) => {
+                const el = document.createElement('div');
+                el.className = 'card-container';
+                el.dataset.id = card.id;
+                el.dataset.type = 'image';
+                
+                el.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front">?</div>
+                        <div class="card-back">
+                            <div class="triangle-container overflow-hidden">
+                                ${generateTriangleSVG(card.data)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                el.onclick = () => handleCardClick(el, 'image');
+                imageContainer.appendChild(el);
+            });
+        }
+
+        function startTimer() {
+            if (isPlaying) return;
+            isPlaying = true;
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                const elapsedTime = (Date.now() - startTime) / 1000;
+                timerDisplay.innerText = elapsedTime.toFixed(1);
+            }, 100);
+        }
+
+        function handleCardClick(element, type) {
+            if (!isPlaying) startTimer();
+            if (isProcessing) return; // Prevent clicks while animating matches
+            if (element.classList.contains('matched') || element.classList.contains('flipped')) return;
+
+            // Flip the card
+            element.classList.add('flipped');
+
+            if (type === 'text') {
+                if (selectedTextCard) {
+                    selectedTextCard.classList.remove('flipped'); // Unflip previous if selecting a new one
+                }
+                selectedTextCard = element;
+            } else {
+                if (selectedImageCard) {
+                    selectedImageCard.classList.remove('flipped');
+                }
+                selectedImageCard = element;
+            }
+
+            // If one of each side is flipped, check for match
+            if (selectedTextCard && selectedImageCard) {
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            isProcessing = true; // Lock board
+            const textId = selectedTextCard.dataset.id;
+            const imageId = selectedImageCard.dataset.id;
+
+            if (textId === imageId && textId !== "99" && imageId !== "100") {
+                // Match Logic
+                const tCard = selectedTextCard;
+                const iCard = selectedImageCard;
+                
+                tCard.classList.add('selected');
+                iCard.classList.add('selected');
+
+                setTimeout(() => {
+                    tCard.classList.add('matched');
+                    iCard.classList.add('matched');
+                    
+                    matchedPairs++;
+                    resetSelection();
+                    
+                    if (matchedPairs === totalPairsToMatch) {
+                        setTimeout(endGame, 300);
+                    }
+                }, 600); // Wait a bit so user sees the match
+            } else {
+                // Wrong Match Logic
+                const tCard = selectedTextCard;
+                const iCard = selectedImageCard;
+                
+                tCard.classList.add('wrong');
+                iCard.classList.add('wrong');
+                
+                setTimeout(() => {
+                    tCard.classList.remove('wrong', 'flipped', 'selected');
+                    iCard.classList.remove('wrong', 'flipped', 'selected');
+                    resetSelection();
+                }, 800); // Give user time to see the mismatch
+            }
+        }
+
+        function resetSelection() {
+            selectedTextCard = null;
+            selectedImageCard = null;
+            isProcessing = false;
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            const finalTime = ((Date.now() - startTime) / 1000).toFixed(1);
+            document.getElementById('final-time').innerText = finalTime + "초";
+            
+            // Save record
+            saveRecord(currentDifficulty, parseFloat(finalTime));
+            
+            const messageEl = document.getElementById('result-message');
+            
+            // Evaluation logic
+            const timeNum = parseFloat(finalTime);
+            // Adjusted time thresholds based on difficulty
+            let thresholds;
+            if(currentDifficulty === 'easy') thresholds = [5, 10, 15, 25];
+            else if(currentDifficulty === 'medium') thresholds = [10, 20, 30, 45];
+            else thresholds = [20, 30, 50, 90]; // Hard
+
+            if (timeNum <= thresholds[0]) {
+                messageEl.innerText = "천재!!!";
+                messageEl.className = "text-3xl font-black p-5 rounded-2xl mb-8 bg-yellow-100 text-yellow-700 border-4 border-yellow-400";
+            } else if (timeNum <= thresholds[1]) {
+                messageEl.innerText = "대단해요! 훌륭한 실력입니다.";
+                messageEl.className = "text-2xl font-black p-5 rounded-2xl mb-8 bg-blue-100 text-blue-700 border-4 border-blue-400";
+            } else if (timeNum <= thresholds[2]) {
+                messageEl.innerText = "좋아요! 조금만 더 연습해볼까요?";
+                messageEl.className = "text-2xl font-black p-5 rounded-2xl mb-8 bg-green-100 text-green-700 border-4 border-green-400";
+            } else if (timeNum <= thresholds[3]) {
+                messageEl.innerText = "조금씩 나아지고 있어요! 포기하지 마세요.";
+                messageEl.className = "text-2xl font-black p-5 rounded-2xl mb-8 bg-gray-100 text-gray-700 border-4 border-gray-400";
+            } else {
+                messageEl.innerText = "끝까지 완료한 것에 박수를 보냅니다!";
+                messageEl.className = "text-2xl font-black p-5 rounded-2xl mb-8 bg-orange-100 text-orange-700 border-4 border-orange-400";
+            }
+
+            resultModal.classList.remove('hidden');
+        }
+
+        function saveRecord(difficulty, time) {
+            const key = `trigGameRecord_${difficulty}`;
+            const existingRecord = localStorage.getItem(key);
+            
+            if (!existingRecord || time < parseFloat(existingRecord)) {
+                localStorage.setItem(key, time);
+            }
+        }
+
+        function showRecords() {
+            const easyRec = localStorage.getItem('trigGameRecord_easy');
+            const mediumRec = localStorage.getItem('trigGameRecord_medium');
+            const hardRec = localStorage.getItem('trigGameRecord_hard');
+
+            document.getElementById('record-easy').innerText = easyRec ? easyRec + "초" : "기록 없음";
+            document.getElementById('record-medium').innerText = mediumRec ? mediumRec + "초" : "기록 없음";
+            document.getElementById('record-hard').innerText = hardRec ? hardRec + "초" : "기록 없음";
+
+            recordsModal.classList.remove('hidden');
+        }
+
+        function closeRecords() {
+            recordsModal.classList.add('hidden');
+        }
+
+        // Initialize by showing main menu
+        window.onload = () => {
+            // No need to initGame right away, wait for user selection
+        };
+    </script>
+</body>
+</html>
